@@ -68,7 +68,7 @@ jobs:
           export TOOLCHAIN_BIN=$(ls -d "$HOME"/toolchains/mips32--uclibc--stable*/bin | head -n1)
           export BEARSSL_DIR="$HOME/bearssl"
           cd "$RUNNER_TEMP/plugins"
-          ./build_plugins.sh
+          bash build_plugins.sh   # stored without the executable bit upstream
           ls -l dist/navidrome-plugin.tar.gz
           tar -tzvf dist/navidrome-plugin.tar.gz
           cp dist/navidrome-plugin.tar.gz "$GITHUB_WORKSPACE/"
