@@ -1,0 +1,152 @@
+{
+  "repo_name": "Navidrome Jukebox",
+  "repo_version": "1.0.0",
+  "plugins": [
+    {
+      "id": "navidrome",
+      "name": "Navidrome Jukebox",
+      "version": "0.1.0",
+      "author": "poudenes",
+      "description": "Control Navidrome's jukebox (play, pause, next, previous, shuffle, random, playlists) over the Subsonic API, with the volume on a Yamaha MusicCast receiver or the jukebox itself, and a now-playing page with album art served by the Hub.",
+      "homepage": "https://github.com/poudenes/Navidrome-HarmonyNG-Plugin",
+      "min_harmony_version": "4.0.0",
+      "download_url": "https://github.com/poudenes/Navidrome-HarmonyNG-Plugin/releases/download/v0.1.0/navidrome-plugin.tar.gz",
+      "sha256": "806a7c72b7b25f3d831ae3ac4c5a45e68e5bd87eeb4893fa5d867af808731d5a",
+      "device_definition": {
+        "device_type": "navidrome",
+        "display_name": "Navidrome Jukebox",
+        "config_fields": [
+          {
+            "key": "url",
+            "label": "Navidrome URL",
+            "type": "string",
+            "placeholder": "http://192.168.1.10:4533"
+          },
+          {
+            "key": "username",
+            "label": "Username (needs the jukebox role)",
+            "type": "string",
+            "placeholder": "admin"
+          },
+          {
+            "key": "password",
+            "label": "Password",
+            "type": "password"
+          },
+          {
+            "key": "yamaha_host",
+            "label": "Yamaha MusicCast IP for the volume (empty: jukebox volume)",
+            "type": "string",
+            "placeholder": "192.168.1.20"
+          },
+          {
+            "key": "yamaha_zone",
+            "label": "Yamaha zone",
+            "type": "string",
+            "default": "main",
+            "placeholder": "main"
+          },
+          {
+            "key": "yamaha_input",
+            "label": "Yamaha input on PowerOn (optional)",
+            "type": "string",
+            "placeholder": "optical1, aux, hdmi1, ..."
+          },
+          {
+            "key": "volume_step",
+            "label": "Volume step per key press",
+            "type": "number",
+            "default": 2
+          },
+          {
+            "key": "random_count",
+            "label": "Songs in PlayRandom",
+            "type": "number",
+            "default": 50
+          },
+          {
+            "key": "web_port",
+            "label": "Now-playing page port on the Hub (0: off)",
+            "type": "number",
+            "default": 8790
+          },
+          {
+            "key": "tls_any",
+            "label": "HTTPS: accept any certificate (no key pinning)",
+            "type": "boolean"
+          }
+        ],
+        "default_commands": [
+          {
+            "name": "Play",
+            "keyCode": "PLUGIN:navidrome:Play"
+          },
+          {
+            "name": "Pause",
+            "keyCode": "PLUGIN:navidrome:Pause"
+          },
+          {
+            "name": "PlayPause",
+            "keyCode": "PLUGIN:navidrome:PlayPause"
+          },
+          {
+            "name": "Stop",
+            "keyCode": "PLUGIN:navidrome:Stop"
+          },
+          {
+            "name": "SkipForward",
+            "keyCode": "PLUGIN:navidrome:SkipForward"
+          },
+          {
+            "name": "SkipBackward",
+            "keyCode": "PLUGIN:navidrome:SkipBackward"
+          },
+          {
+            "name": "Shuffle",
+            "keyCode": "PLUGIN:navidrome:Shuffle"
+          },
+          {
+            "name": "PlayRandom",
+            "keyCode": "PLUGIN:navidrome:PlayRandom"
+          },
+          {
+            "name": "PlayFavorites",
+            "keyCode": "PLUGIN:navidrome:PlayFavorites"
+          },
+          {
+            "name": "ClearQueue",
+            "keyCode": "PLUGIN:navidrome:ClearQueue"
+          },
+          {
+            "name": "VolumeUp",
+            "keyCode": "PLUGIN:navidrome:VolumeUp"
+          },
+          {
+            "name": "VolumeDown",
+            "keyCode": "PLUGIN:navidrome:VolumeDown"
+          },
+          {
+            "name": "Mute",
+            "keyCode": "PLUGIN:navidrome:Mute"
+          },
+          {
+            "name": "Volume",
+            "keyCode": "PLUGIN:navidrome:Volume",
+            "range": [
+              0,
+              100
+            ]
+          },
+          {
+            "name": "PowerOn",
+            "keyCode": "PLUGIN:navidrome:PowerOn"
+          },
+          {
+            "name": "PowerOff",
+            "keyCode": "PLUGIN:navidrome:PowerOff"
+          }
+        ]
+      }
+    }
+  ]
+}
