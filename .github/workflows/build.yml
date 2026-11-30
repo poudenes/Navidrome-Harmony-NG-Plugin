@@ -1,0 +1,131 @@
+name: Build & Release
+
+# Builds the plugin for the Harmony Hub (MIPS32 uClibc) with the toolchain and shared code of
+# iranl/harmony-ng-plugins, runs the test against a fake Navidrome and Yamaha, and uploads
+# navidrome-plugin.tar.gz as an artifact.
+# A tag v<version> (the version of navidrome/manifest.json) also publishes a GitHub release with
+# the archive and writes repository.json on main: add its raw URL to the Hub's Marketplace.
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Same toolchain and BearSSL as harmony-ng-plugins' ci.yml (and the Hub firmware)
+  TOOLCHAIN_URL: https://toolchains.bootlin.com/downloads/releases/toolchains/mips32/tarballs/mips32--uclibc--stable-2017.05-toolchains-1-1.tar.bz2
+  TOOLCHAIN_SHA256: a75aeb0f82eaeaf1989a7dfdf80219486b5ed1470c29c6f253fbcf824922c29f
+  BEARSSL_GIT: https://bearssl.org/git/BearSSL
+  BEARSSL_COMMIT: 7bea48e5e850ab4cafbe68d3765cdaba13a86d6f
+  PLUGINS_REPO: https://github.com/iranl/harmony-ng-plugins.git
+
+jobs:
+  build:
+    name: Build plugin & test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Bootlin MIPS toolchain
+        id: cache-toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/toolchains
+          key: bootlin-mips32-uclibc-2017.05-a75aeb0f82ea
+
+      - name: Install Bootlin MIPS uClibc toolchain
+        if: steps.cache-toolchain.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/toolchains
+          curl -fsSL -o "$RUNNER_TEMP/toolchain.tar.bz2" "$TOOLCHAIN_URL"
+          echo "$TOOLCHAIN_SHA256  $RUNNER_TEMP/toolchain.tar.bz2" | sha256sum -c -
+          tar -xjf "$RUNNER_TEMP/toolchain.tar.bz2" -C ~/toolchains/
+
+      - name: Cache BearSSL sources
+        id: cache-bearssl
+        uses: actions/cache@v4
+        with:
+          path: ~/bearssl
+          key: bearssl-${{ env.BEARSSL_COMMIT }}
+
+      - name: Fetch BearSSL
+        if: steps.cache-bearssl.outputs.cache-hit != 'true'
+        run: |
+          git clone "$BEARSSL_GIT" ~/bearssl
+          git -C ~/bearssl checkout --detach "$BEARSSL_COMMIT"
+
+      - name: Fetch harmony-ng-plugins and add navidrome to it
+        run: |
+          git clone --depth 1 "$PLUGINS_REPO" "$RUNNER_TEMP/plugins"
+          sh add-to-plugins-repo.sh "$RUNNER_TEMP/plugins"
+
+      - name: Build for the Hub (MIPS)
+        run: |
+          export TOOLCHAIN_BIN=$(ls -d "$HOME"/toolchains/mips32--uclibc--stable*/bin | head -n1)
+          export BEARSSL_DIR="$HOME/bearssl"
+          cd "$RUNNER_TEMP/plugins"
+          ./build_plugins.sh
+          ls -l dist/navidrome-plugin.tar.gz
+          tar -tzvf dist/navidrome-plugin.tar.gz
+          cp dist/navidrome-plugin.tar.gz "$GITHUB_WORKSPACE/"
+
+      - name: Test against a fake Navidrome and Yamaha (host build)
+        run: |
+          cd "$RUNNER_TEMP/plugins"
+          mkdir -p build/bearssl_host/o
+          (cd "$HOME/bearssl" && for f in $(find src -name '*.c'); do
+              gcc -O2 -Iinc -Isrc -c "$f" -o "$RUNNER_TEMP/plugins/build/bearssl_host/o/$(echo "$f" | tr / _).o"
+          done)
+          ar rcs build/bearssl_host/libbearssl.a build/bearssl_host/o/*.o
+          gcc -Wall -Werror -DYAMAHA_PORT=18082 -Icommon -I"$HOME/bearssl/inc" \
+              navidrome/navidrome.c build/bearssl_host/libbearssl.a -o /tmp/navidrome_host
+          timeout 120 python3 navidrome/test_fake_navidrome.py /tmp/navidrome_host /tmp/nd_e2e || {
+              echo "--- plugin log ---"; cat /tmp/nd_e2e/plugin.log; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: navidrome-plugin
+          path: navidrome-plugin.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Release & repository.json
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: navidrome-plugin
+
+      - name: Check the tag against the manifest version
+        run: |
+          V=$(python3 -c 'import json; print(json.load(open("navidrome/manifest.json"))["version"])')
+          [ "v$V" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME, manifest version $V (on main)"; exit 1; }
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" navidrome-plugin.tar.gz \
+            --title "Navidrome Jukebox $GITHUB_REF_NAME" --notes "Harmony-NG plugin archive. Install from the Marketplace (repository.json on main) or upload it on the Hub."
+
+      - name: Write repository.json on main
+        run: |
+          python3 scripts/make_repository.py navidrome/manifest.json navidrome-plugin.tar.gz \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/navidrome-plugin.tar.gz" > repository.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add repository.json
+          git diff --cached --quiet || { git commit -m "repository.json: navidrome $GITHUB_REF_NAME"; git push origin main; }
