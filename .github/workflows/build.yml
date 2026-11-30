@@ -69,6 +69,7 @@ jobs:
           export BEARSSL_DIR="$HOME/bearssl"
           cd "$RUNNER_TEMP/plugins"
           bash build_plugins.sh   # stored without the executable bit upstream
+          sh "$GITHUB_WORKSPACE/scripts/check_symbols.sh" "$TOOLCHAIN_BIN/mips-buildroot-linux-uclibc-readelf" navidrome/bin/navidrome
           ls -l dist/navidrome-plugin.tar.gz
           tar -tzvf dist/navidrome-plugin.tar.gz
           cp dist/navidrome-plugin.tar.gz "$GITHUB_WORKSPACE/"

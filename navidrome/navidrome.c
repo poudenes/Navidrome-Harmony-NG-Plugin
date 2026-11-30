@@ -60,7 +60,7 @@ typedef struct {
 
 typedef struct {
     int valid, playing, index, count, position, duration;
-    double gain;
+    int gain; /* percent */
     char title[192], artist[160], album[160], cover[96];
     uint64_t at;
 } jb_t;
@@ -77,7 +77,7 @@ static target_t g_nd;   /* Navidrome, from g_cfg.url */
 static jb_t g_jb;
 static ystate_t g_y;
 static int g_ymax;      /* the Yamaha zone's highest volume step, 0 until read */
-static double g_saved_gain = 0.5;
+static int g_saved_gain = 50;
 static char g_err[200], g_yerr[200];
 static int g_lfd = -1, g_lport;
 
@@ -252,19 +252,28 @@ static void jstr(const char *v, char *out, size_t sz) {
     free(tmp);
 }
 
+/* No floating point anywhere: the stock uClibc of Harmony-NG 3 Hubs may lack it */
 static long jint(const char *v, long dflt) {
     if (!v) return dflt;
     v = jws(v);
     char *end;
-    double d = strtod(v, &end);
-    return end == v ? dflt : (long)d;
+    long n = strtol(v, &end, 10); /* a fraction ("12.7") stops at the '.' */
+    return end == v ? dflt : n;
 }
 
-static double jnum(const char *v, double dflt) {
+/* A number from 0 to 1 ("0.75", "1", ".5") as a percentage, rounded */
+static int jpct(const char *v, int dflt) {
     if (!v) return dflt;
-    char *end;
-    double d = strtod(jws(v), &end);
-    return end == jws(v) ? dflt : d;
+    v = jws(v);
+    if (!((*v >= '0' && *v <= '9') || *v == '.')) return dflt;
+    long whole = 0, frac = 0, scale = 1;
+    while (*v >= '0' && *v <= '9') whole = whole * 10 + (*v++ - '0');
+    if (*v == '.') {
+        v++;
+        for (; *v >= '0' && *v <= '9' && scale < 1000; v++, scale *= 10) frac = frac * 10 + (*v - '0');
+    }
+    long pct = whole * 100 + (frac * 100 + scale / 2) / scale;
+    return pct > 100 ? 100 : (int)pct;
 }
 
 static int jbool(const char *v) {
@@ -489,14 +498,14 @@ static int jb_fetch(int force) {
     jb_t s;
     memset(&s, 0, sizeof(s));
     s.index = -1;
-    s.gain = 0.5;
+    s.gain = 50;
     const char *pl = jget(sub_root(&r), "jukeboxPlaylist");
     if (!pl) pl = jget(sub_root(&r), "jukeboxStatus");
     if (pl) {
         s.playing = jbool(jget(pl, "playing"));
         s.index = (int)jint(jget(pl, "currentIndex"), -1);
         s.position = (int)jint(jget(pl, "position"), 0);
-        s.gain = jnum(jget(pl, "gain"), 0.5);
+        s.gain = jpct(jget(pl, "gain"), 50);
         const char *entries = jget(pl, "entry");
         s.count = jlen(entries);
         const char *cur = jidx(entries, s.index);
@@ -600,11 +609,12 @@ static void jb_skip(int index) {
     jb(q);
 }
 
-static void jb_gain(double g) {
+static void jb_gain(int pct) {
     char q[48];
-    if (g < 0) g = 0;
-    if (g > 1) g = 1;
-    snprintf(q, sizeof(q), "action=setGain&gain=%.2f", g);
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    if (pct == 100) snprintf(q, sizeof(q), "action=setGain&gain=1.0");
+    else snprintf(q, sizeof(q), "action=setGain&gain=0.%02d", pct);
     jb(q);
 }
 
@@ -698,7 +708,7 @@ static void vol_step(int dir) {
     if (has_yamaha()) {
         y_zone("setVolume?volume=%s&step=%d", dir > 0 ? "up" : "down", g_cfg.ystep);
     } else if (jb_fetch(0) == 0) {
-        jb_gain(g_jb.gain + dir * g_cfg.ystep / 100.0);
+        jb_gain(g_jb.gain + dir * g_cfg.ystep);
     }
 }
 
@@ -709,7 +719,7 @@ static void vol_set(long pct) {
         int max = y_status(1) == 0 ? g_y.max : y_max();
         y_zone("setVolume?volume=%ld", (pct * max + 50) / 100);
     } else {
-        jb_gain(pct / 100.0);
+        jb_gain((int)pct);
     }
 }
 
@@ -717,11 +727,11 @@ static void mute_toggle(void) {
     if (has_yamaha()) {
         if (y_status(1) == 0) y_zone("setMute?enable=%s", g_y.muted ? "false" : "true");
     } else if (jb_fetch(1) == 0) {
-        if (g_jb.gain > 0.001) {
+        if (g_jb.gain > 0) {
             g_saved_gain = g_jb.gain;
             jb_gain(0);
         } else {
-            jb_gain(g_saved_gain > 0.001 ? g_saved_gain : 0.5);
+            jb_gain(g_saved_gain > 0 ? g_saved_gain : 50);
         }
     }
 }
@@ -943,8 +953,8 @@ static void web_status(int c) {
             muted = g_y.muted;
         }
     } else if (ok) {
-        vol = (int)(g_jb.gain * 100 + 0.5);
-        muted = g_jb.gain < 0.001;
+        vol = g_jb.gain;
+        muted = g_jb.gain == 0;
     }
     snprintf(e, sizeof(e), "%s%s%s", g_err, g_err[0] && g_yerr[0] ? " / " : "", g_yerr);
     plg_json_escape(ok ? g_jb.title : "", t, sizeof(t));
