@@ -18,7 +18,8 @@
  * Rules of the Hub (docs/PLUGINS.md in harmony-ng): stay in the foreground, one poll() loop,
  * bounded network timeouts. */
 #include <stdarg.h>
-#ifndef MSG_NOSIGNAL /* host builds on macOS */
+#include <sys/socket.h> /* first: on Linux MSG_NOSIGNAL is an enum value defined here */
+#ifndef MSG_NOSIGNAL    /* host builds on macOS, which has none */
 #define MSG_NOSIGNAL 0
 #endif
 #include "plugin.h"
