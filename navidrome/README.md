@@ -91,7 +91,7 @@ een tag `v<versie>` (bijv. `v0.1.1`). De workflow maakt dan een GitHub-release e
 installeer en update je via de Marketplace:
 
 ```
-https://raw.githubusercontent.com/poudenes/Navidrome-HarmonyNG-Plugin/main/repository.json
+https://raw.githubusercontent.com/poudenes/Navidrome-Harmony-NG-Plugin/main/repository.json
 ```
 
 Lokaal testen op een Mac/Linux (zonder Hub), met BearSSL-bronnen en de plugins-repo:

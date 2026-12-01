@@ -11,7 +11,7 @@ The documentation is in Dutch: [navidrome/README.md](navidrome/README.md).
 On the Hub, open **Plugins & Marketplace → Repositories** and add:
 
 ```
-https://raw.githubusercontent.com/poudenes/Navidrome-HarmonyNG-Plugin/main/repository.json
+https://raw.githubusercontent.com/poudenes/Navidrome-Harmony-NG-Plugin/main/repository.json
 ```
 
 Then go to **Marketplace → Navidrome Jukebox → Install**. Authentication must be on.

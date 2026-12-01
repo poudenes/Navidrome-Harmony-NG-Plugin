@@ -4,7 +4,7 @@
   "version": "0.1.1",
   "author": "poudenes",
   "description": "Control Navidrome's jukebox (play, pause, next, previous, shuffle, random, playlists) over the Subsonic API, with the volume on a Yamaha MusicCast receiver or the jukebox itself, and a now-playing page with album art served by the Hub.",
-  "homepage": "https://github.com/poudenes/Navidrome-HarmonyNG-Plugin",
+  "homepage": "https://github.com/poudenes/Navidrome-Harmony-NG-Plugin",
   "entrypoint": "bin/navidrome",
   "requires_libs": [
     "libbearssl.so.0"
